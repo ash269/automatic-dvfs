@@ -1,4 +1,4 @@
-`include "design.sv"
+
 
 module tb_mobile_dvfs;
     reg  clk;
