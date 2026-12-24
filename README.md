@@ -23,3 +23,42 @@ By stepping down both the voltage and clock speed when temperature rises, heat d
 ---
 
 ## How It Works (The 3 Thermal Modes)
+
+The controller works like an automatic 3-speed gearbox with built-in **hysteresis** (a 5°C safety buffer gap so the phone doesn't rapidly flicker back and forth between fast and slow modes if the temperature hovers right on a boundary).
+
+| Operating Mode | When It Turns On | When It Turns Off | Processor Clock Speed | Supply Voltage Command (`vdd_level`) | Screen/OS Warning (`thermal_warn`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **NORMAL** | Default starting mode | Moves to WARM at **≥ 65°C** | Full Speed (`clk / 2`) | `11` (1.1V - Turbo) | `0` (Off) |
+| **WARM** | Temp reaches **≥ 65°C** | Cools down to **≤ 60°C** | Half Speed (`clk / 4`) | `10` (0.9V - Eco) | `0` (Off) |
+| **HOT** | Temp reaches **≥ 85°C** | Cools down to **≤ 80°C** | Quarter Speed (`clk / 8`) | `01` (0.7V - Safe) | `1` (On - Dim screen) |
+
+---
+
+## Project Files
+
+* **`design.sv`** — The main hardware design containing:
+* A **Finite State Logic** that tracks whether the chip is `NORMAL`, `WARM`, or `HOT` with 5°C hysteresis.
+* A **Clock Divider & Voltage Controller** that slows down `throttled_clk` and updates `vdd_level` based on the current mode.
+* **`testbench.sv`** — A virtual lab test script that simulates a phone heating up during gaming (`35°C` → `66°C` → `86°C`) and cooling back down (`82°C` → `78°C` → `58°C`) to verify that every mode and hysteresis buffer works properly.
+
+---
+
+## How you can run this simulation
+
+You do not need any physical hardware or expensive software to run this project:
+
+1. Open [EDA Playground](https://edaplayground.com) (free in any web browser).
+2. Paste `design.sv` into the **Design** pane and `testbench.sv` into the **Testbench** pane.
+3. On the left sidebar, select:
+* **Testbench + Design:** `SystemVerilog/Verilog`
+* **Tools & Simulators:** `Icarus Verilog 12.0`
+* Check **Open EPWave after run**
+4. Click **Run** to view the live signal waveforms.
+
+---
+
+## What the Waveform Proves
+
+* **At 60 ns (`66°C`):** The controller enters `WARM` mode—`vdd_level` drops from `11` to `10` and `throttled_clk` pulses stretch out to half speed.
+* **At 140 ns (`86°C`):** The controller enters `HOT` mode—`vdd_level` drops to `01`, `throttled_clk` slows to quarter speed, and `thermal_warn` turns `1`.
+* **At 220 ns (`82°C`):** Even though temperature drops below `85°C`, the chip **stays in `HOT` mode** until temperature falls below `80°C`—proving the 5°C hysteresis works and prevents rapid mode jitter.
